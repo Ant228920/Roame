@@ -1,0 +1,50 @@
+name: Docs linter
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-linter-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  markdownlint:
+    name: markdownlint (docs/)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Lint Markdown in docs/ and README.md
+        uses: DavidAnson/markdownlint-cli2-action@v19
+        with:
+          globs: |
+            docs/**/*.md
+            README.md
+          config: .markdownlint.json
+
+      - name: Check for colloquial terms and transliterations (warning only)
+        shell: bash
+        run: |
+          set -u
+          patterns_file=".github/docs-banned-terms.txt"
+          [ -f "$patterns_file" ] || exit 0
+          # Прибираємо коментарі й порожні рядки.
+          grep -vE '^\s*(#|$)' "$patterns_file" > /tmp/patterns.txt || true
+          [ -s /tmp/patterns.txt ] || exit 0
+          found=0
+          while IFS= read -r hit; do
+            file="${hit%%:*}"
+            rest="${hit#*:}"
+            line="${rest%%:*}"
+            echo "::warning file=${file},line=${line}::Знайдено кальку або розмовне слово зі списку ${patterns_file}"
+            found=1
+          done < <(grep -rniE -f /tmp/patterns.txt --include='*.md' docs README.md 2>/dev/null || true)
+          if [ "$found" -eq 0 ]; then
+            echo "Кальок і розмовних слів зі списку не знайдено."
+          fi
