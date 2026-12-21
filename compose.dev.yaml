@@ -1,0 +1,10 @@
+services:
+  db:
+    ports:
+      - "127.0.0.1:5433:5432"
+  redis-broker:
+    ports:
+      - "127.0.0.1:6381:6379"
+  redis-cache:
+    ports:
+      - "127.0.0.1:6380:6379"
